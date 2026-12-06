@@ -400,16 +400,61 @@
 
         async function lockLandscapeOrientation() {
             try {
-                if (screen.orientation && screen.orientation.lock) {
-                    await screen.orientation.lock('landscape');
-                    return true;
+                if (!screen.orientation || !screen.orientation.lock) {
+                    appendLog("⚠️ screen.orientation.lock در این مرورگر وجود ندارد.");
+                    return false;
                 }
+                await screen.orientation.lock('landscape');
+                appendLog("✅ چرخش سخت‌افزاری صفحه به افقی قفل شد.");
+                return true;
             } catch (err) {
-                console.log("Orientation lock not supported:", err);
+                appendLog(`⚠️ خطای قفل چرخش سیستم: ${err.name} - ${err.message}`);
+                return false;
             }
-            return false;
         }
 
+        async function toggleCustomFullscreen() {
+            const isNativeFullscreen =
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.mozFullScreenElement ||
+                document.msFullscreenElement;
+
+            try {
+                if (!isNativeFullscreen && !isPseudoLandscape) {
+                    if (videoContainer.requestFullscreen) {
+                        await videoContainer.requestFullscreen();
+                    } else if (videoContainer.webkitRequestFullscreen) {
+                        await videoContainer.webkitRequestFullscreen();
+                    } else {
+                        enterPseudoLandscape();
+                        return;
+                    }
+
+                    const locked = await lockLandscapeOrientation();
+                    // اگر سیستم اجازه چرخش نداد و صفحه هنوز عمودی است، از فول‌اسکرین بومی خارج شو و چرخش CSS را بزن
+                    if (!locked && window.innerHeight > window.innerWidth) {
+                        appendLog("🔄 سوئیچ خودکار به چرخش افقی CSS...");
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                        enterPseudoLandscape();
+                    }
+                } else {
+                    if (isPseudoLandscape) {
+                        exitPseudoLandscape();
+                    } else {
+                        unlockOrientation();
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                        else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
+                        else if (document.msExitFullscreen) await document.msExitFullscreen();
+                    }
+                }
+            } catch (error) {
+                appendLog(`⚠️ خطای Fullscreen: ${error.name} - ${error.message}`);
+                enterPseudoLandscape();
+            }
+        }
         function unlockOrientation() {
             try {
                 if (screen.orientation && screen.orientation.unlock) {
