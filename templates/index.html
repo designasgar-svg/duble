@@ -138,12 +138,18 @@
             left: 50% !important;
             width: 100vh !important;
             height: 100vw !important;
+            width: 100dvh !important;
+            height: 100dvw !important;
+            min-width: 100dvh !important;
+            min-height: 100dvw !important;
             max-width: none !important;
             max-height: none !important;
             margin: 0 !important;
+            padding: 0 !important;
             border-radius: 0 !important;
             transform: translate(-50%, -50%) rotate(90deg) !important;
             transform-origin: center center !important;
+            transition: none !important;
             z-index: 2147483645 !important;
             display: flex !important;
             align-items: center !important;
@@ -154,8 +160,14 @@
         .video-wrapper.pseudo-landscape video {
             width: 100% !important;
             height: 100% !important;
+            max-width: 100% !important;
             max-height: 100% !important;
             object-fit: contain !important;
+        }
+
+        .video-wrapper.pseudo-landscape .subtitle-overlay {
+            bottom: 24px !important;
+            font-size: 20px !important;
         }
         #status { color: #17a2b8; margin: 12px 0; font-weight: bold; font-size: 15px; min-height: 22px; }
         #log { background: #000; color: #0f0; padding: 10px; border-radius: 6px; height: 100px; overflow-y: auto; text-align: left; font-family: monospace; font-size: 11px; margin-top: 10px; }
