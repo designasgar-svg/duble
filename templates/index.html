@@ -131,7 +131,32 @@
             height: 100% !important;
             object-fit: contain !important;
         }
+        /* حالت تمام‌صفحه و افقی اجباری با CSS (برای iOS و مرورگرهایی که lock orientation ندارند) */
+        .video-wrapper.pseudo-landscape {
+            position: fixed !important;
+            top: 50% !important;
+            left: 50% !important;
+            width: 100vh !important;
+            height: 100vw !important;
+            max-width: none !important;
+            max-height: none !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
+            transform: translate(-50%, -50%) rotate(90deg) !important;
+            transform-origin: center center !important;
+            z-index: 2147483645 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: #000 !important;
+        }
 
+        .video-wrapper.pseudo-landscape video {
+            width: 100% !important;
+            height: 100% !important;
+            max-height: 100% !important;
+            object-fit: contain !important;
+        }
         #status { color: #17a2b8; margin: 12px 0; font-weight: bold; font-size: 15px; min-height: 22px; }
         #log { background: #000; color: #0f0; padding: 10px; border-radius: 6px; height: 100px; overflow-y: auto; text-align: left; font-family: monospace; font-size: 11px; margin-top: 10px; }
         
@@ -366,46 +391,98 @@
         }
 
         function exitFullscreenHandler(e) {
-            if (e) e.stopPropagation();
-            if (document.fullscreenElement || document.webkitFullscreenElement) {
-                toggleCustomFullscreen();
+                    if (e) e.stopPropagation();
+                    if (isPseudoLandscape || document.fullscreenElement || document.webkitFullscreenElement) {
+                        toggleCustomFullscreen();
+                    }
+                }
+        let isPseudoLandscape = false;
+
+        async function lockLandscapeOrientation() {
+            try {
+                if (screen.orientation && screen.orientation.lock) {
+                    await screen.orientation.lock('landscape');
+                    return true;
+                }
+            } catch (err) {
+                console.log("Orientation lock not supported:", err);
             }
+            return false;
         }
 
+        function unlockOrientation() {
+            try {
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock();
+                }
+            } catch (err) {}
+        }
+
+        function enterPseudoLandscape() {
+            isPseudoLandscape = true;
+            videoContainer.classList.add('pseudo-landscape');
+            document.body.style.overflow = 'hidden';
+            showFsControls();
+            appendLog("📱 تمام‌صفحه افقی (حالت سازگار با قفل چرخش)");
+        }
+
+        function exitPseudoLandscape() {
+            isPseudoLandscape = false;
+            videoContainer.classList.remove('pseudo-landscape');
+            document.body.style.overflow = '';
+            if (isScreenLocked) {
+                toggleScreenLock();
+            }
+            fsControls.classList.remove('active');
+            appendLog("📺 خروج از تمام‌صفحه");
+        }
+
+
         async function toggleCustomFullscreen() {
-            const isFullscreen =
+            const isNativeFullscreen =
                 document.fullscreenElement ||
                 document.webkitFullscreenElement ||
                 document.mozFullScreenElement ||
                 document.msFullscreenElement;
 
             try {
-                if (!isFullscreen) {
+                if (!isNativeFullscreen && !isPseudoLandscape) {
+                    // اگر مرورگر قابلیت requestFullscreen روی کانتینر را دارد (مثل اندروید کروم)
                     if (videoContainer.requestFullscreen) {
                         await videoContainer.requestFullscreen();
+                        const locked = await lockLandscapeOrientation();
+                        // اگر تمام‌صفحه شد ولی صفحه هنوز عمودی ماند (نادر)، چرخش CSS را اعمال نکن چون کانتینر فول‌اسکرین است
+                        if (!locked && window.innerHeight > window.innerWidth) {
+                            appendLog("⚠️ مرورگر اجازه چرخش خودکار را نداد.");
+                        }
                     } else if (videoContainer.webkitRequestFullscreen) {
                         await videoContainer.webkitRequestFullscreen();
-                    } else if (videoContainer.mozRequestFullScreen) {
-                        await videoContainer.mozRequestFullScreen();
-                    } else if (videoContainer.msRequestFullscreen) {
-                        await videoContainer.msRequestFullscreen();
+                        await lockLandscapeOrientation();
+                    } else {
+                        // iOS Safari / مرورگرهایی که Fullscreen روی div ندارند
+                        enterPseudoLandscape();
                     }
                 } else {
-                    if (document.exitFullscreen) {
-                        await document.exitFullscreen();
-                    } else if (document.webkitExitFullscreen) {
-                        await document.webkitExitFullscreen();
-                    } else if (document.mozCancelFullScreen) {
-                        await document.mozCancelFullScreen();
-                    } else if (document.msExitFullscreen) {
-                        await document.msExitFullscreen();
+                    if (isPseudoLandscape) {
+                        exitPseudoLandscape();
+                    } else {
+                        unlockOrientation();
+                        if (document.exitFullscreen) {
+                            await document.exitFullscreen();
+                        } else if (document.webkitExitFullscreen) {
+                            await document.webkitExitFullscreen();
+                        } else if (document.mozCancelFullScreen) {
+                            await document.mozCancelFullScreen();
+                        } else if (document.msExitFullscreen) {
+                            await document.msExitFullscreen();
+                        }
                     }
                 }
             } catch (error) {
-                console.log("Fullscreen error:", error);
+                // اگر requestFullscreen به هر دلیلی رد شد، بلافاصله برو روی حالت افقی CSS
+                enterPseudoLandscape();
             }
         }
-
         function handleFullscreenChange() {
             const isFullscreen =
                 document.fullscreenElement ||
@@ -414,6 +491,7 @@
                 document.msFullscreenElement;
 
             if (!isFullscreen) {
+                unlockOrientation();
                 if (isScreenLocked) {
                     toggleScreenLock();
                 }
