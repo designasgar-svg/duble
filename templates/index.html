@@ -46,7 +46,6 @@
             right: 15px;
             display: flex;
             gap: 10px;
-            flex-wrap: wrap;
             z-index: 2147483647;
             opacity: 0;
             visibility: hidden;
@@ -72,7 +71,6 @@
             display: flex;
             align-items: center;
             gap: 5px;
-            width: auto;
         }
 
         .fs-btn-lock.locked {
@@ -133,19 +131,19 @@
             height: 100% !important;
             object-fit: contain !important;
         }
-
-        .video-wrapper.manual-rotate-fit {
+        /* حالت تمام‌صفحه و افقی اجباری با CSS (برای iOS و مرورگرهایی که lock orientation ندارند) */
+        .video-wrapper.pseudo-landscape {
             position: fixed !important;
             top: 50% !important;
             left: 50% !important;
+            width: 100vh !important;
+            height: 100vw !important;
             max-width: none !important;
             max-height: none !important;
             margin: 0 !important;
-            padding: 0 !important;
             border-radius: 0 !important;
             transform: translate(-50%, -50%) rotate(90deg) !important;
             transform-origin: center center !important;
-            transition: none !important;
             z-index: 2147483645 !important;
             display: flex !important;
             align-items: center !important;
@@ -153,21 +151,12 @@
             background: #000 !important;
         }
 
-        .video-wrapper.manual-rotate-fit video {
+        .video-wrapper.pseudo-landscape video {
             width: 100% !important;
             height: 100% !important;
-            max-width: 100% !important;
             max-height: 100% !important;
             object-fit: contain !important;
         }
-
-        .video-wrapper.manual-rotate-fit .subtitle-overlay {
-            bottom: 24px !important;
-            left: 4% !important;
-            right: 4% !important;
-            z-index: 2147483646 !important;
-        }
-
         #status { color: #17a2b8; margin: 12px 0; font-weight: bold; font-size: 15px; min-height: 22px; }
         #log { background: #000; color: #0f0; padding: 10px; border-radius: 6px; height: 100px; overflow-y: auto; text-align: left; font-family: monospace; font-size: 11px; margin-top: 10px; }
         
@@ -204,14 +193,14 @@
         <h2>🎙️ پنل ترجمه و دوبله هوشمند زیرنویس</h2>
         
         <div class="form-group">
-            <div>
-                <label>۱. انتخاب فایل ویدیو (بررسی خودکار زیرنویس چسبیده):</label>
-                <input type="file" id="videoFile" onchange="loadVideoAndCheckSub(event)">
-            </div>
-            <div>
-                <label>۲. انتخاب فایل زیرنویس جداگانه (.srt, .ass, .ssa) - [اختیاری]:</label>
-                <input type="file" id="srtFile" accept=".srt,.ass,.ssa">
-            </div>
+                <div>
+                    <label>۱. انتخاب فایل ویدیو (بررسی خودکار زیرنویس چسبیده):</label>
+                    <input type="file" id="videoFile" onchange="loadVideoAndCheckSub(event)">
+                </div>
+                <div>
+                    <label>۲. انتخاب فایل زیرنویس جداگانه (.srt, .ass, .ssa) - [اختیاری]:</label>
+                    <input type="file" id="srtFile" accept=".srt,.ass,.ssa">
+                </div>
         </div>
 
         <div class="panel-box">
@@ -292,7 +281,6 @@
             <div id="fsControls" class="fs-controls-overlay">
                 <button class="fs-btn" onclick="adjustSync(-500, event)">⏪ سینک -0.5s</button>
                 <button class="fs-btn" onclick="adjustSync(500, event)">⏩ سینک +0.5s</button>
-                <button class="fs-btn" onclick="toggleManualRotateFit(event)">🔄 چرخش دستی فیت</button>
                 <button id="lockBtn" class="fs-btn fs-btn-lock" onclick="toggleScreenLock(event)">🔓 قفل لمس</button>
                 <button id="exitFsBtn" class="fs-btn" onclick="exitFullscreenHandler(event)">✖ خروج از تمام‌صفحه</button>
             </div>
@@ -301,7 +289,6 @@
         </div>
 
         <button class="fullscreen-btn" onclick="toggleCustomFullscreen()">📺 حالت تمام‌صفحه با زیرنویس (Fullscreen)</button>
-        <button class="fullscreen-btn" onclick="toggleManualRotateFit()">🔄 چرخش دستی افقی (فیت روی صفحه و تلویزیون)</button>
         
         <audio id="audioPlayer" style="display:none;"></audio>
         
@@ -328,7 +315,7 @@
         const dubVolVal = document.getElementById('dubVolVal');
         const syncStatus = document.getElementById('syncStatus');
 
-        const MAX_DUB_RATE = 1.75;
+        const MAX_DUB_RATE = 1.75; // حداکثر سرعت مجاز برای خواندن سریع جمله بدون افت شدید کیفیت
         
         let dubbingMap = {};
         let syncOffsetMs = 0;
@@ -340,75 +327,9 @@
         let lastTapTime = 0;
         let isScreenLocked = false;
         let fsControlsTimeout = null;
-        let isManualRotated = false;
 
         video.volume = parseFloat(videoVolSlider.value);
         audioPlayer.volume = parseFloat(dubVolSlider.value);
-
-        function getRealViewportSize() {
-            if (window.visualViewport) {
-                return {
-                    w: Math.round(window.visualViewport.width),
-                    h: Math.round(window.visualViewport.height)
-                };
-            }
-            return {
-                w: window.innerWidth,
-                h: window.innerHeight
-            };
-        }
-
-        function applyManualRotateFit() {
-            if (!isManualRotated) return;
-            const { w, h } = getRealViewportSize();
-            videoContainer.style.width = `${h}px`;
-            videoContainer.style.height = `${w}px`;
-        }
-
-        function toggleManualRotateFit(e) {
-            if (e) e.stopPropagation();
-            isManualRotated = !isManualRotated;
-
-            if (isManualRotated) {
-                videoContainer.classList.add('manual-rotate-fit');
-                document.documentElement.style.overflow = 'hidden';
-                document.body.style.overflow = 'hidden';
-                applyManualRotateFit();
-                showFsControls();
-                appendLog("🔄 چرخش دستی فیت فعال شد (Auto-Rotate خاموش).");
-            } else {
-                videoContainer.classList.remove('manual-rotate-fit');
-                videoContainer.style.width = '';
-                videoContainer.style.height = '';
-                document.documentElement.style.overflow = '';
-                document.body.style.overflow = '';
-                if (isScreenLocked) {
-                    toggleScreenLock();
-                }
-                fsControls.classList.remove('active');
-                appendLog("↩️ خروج از چرخش دستی.");
-            }
-        }
-
-        window.addEventListener('resize', () => {
-            if (isManualRotated) {
-                requestAnimationFrame(applyManualRotateFit);
-            }
-        });
-
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', () => {
-                if (isManualRotated) {
-                    requestAnimationFrame(applyManualRotateFit);
-                }
-            });
-        }
-
-        window.addEventListener('orientationchange', () => {
-            if (isManualRotated) {
-                setTimeout(applyManualRotateFit, 150);
-            }
-        });
 
         function showToast(message, duration = 4000) {
             let container = document.getElementById('toast-container');
@@ -470,75 +391,144 @@
         }
 
         function exitFullscreenHandler(e) {
-            if (e) e.stopPropagation();
-            if (isManualRotated) {
-                toggleManualRotateFit();
-                return;
-            }
-            if (document.fullscreenElement || document.webkitFullscreenElement) {
-                toggleCustomFullscreen();
+                    if (e) e.stopPropagation();
+                    if (isPseudoLandscape || document.fullscreenElement || document.webkitFullscreenElement) {
+                        toggleCustomFullscreen();
+                    }
+                }
+        let isPseudoLandscape = false;
+
+        async function lockLandscapeOrientation() {
+            try {
+                if (!screen.orientation || !screen.orientation.lock) {
+                    appendLog("⚠️ screen.orientation.lock در این مرورگر وجود ندارد.");
+                    return false;
+                }
+                await screen.orientation.lock('landscape');
+                appendLog("✅ چرخش سخت‌افزاری صفحه به افقی قفل شد.");
+                return true;
+            } catch (err) {
+                appendLog(`⚠️ خطای قفل چرخش سیستم: ${err.name} - ${err.message}`);
+                return false;
             }
         }
 
         async function toggleCustomFullscreen() {
-            if (isManualRotated) {
-                toggleManualRotateFit();
-                return;
-            }
-
-            const isNativeFs =
+            const isNativeFullscreen =
                 document.fullscreenElement ||
                 document.webkitFullscreenElement ||
                 document.mozFullScreenElement ||
                 document.msFullscreenElement;
 
-            if (isNativeFs) {
-                try {
-                    if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
-                } catch (err) {}
-                if (document.exitFullscreen) await document.exitFullscreen();
-                else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-                else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
-                else if (document.msExitFullscreen) await document.msExitFullscreen();
-                return;
-            }
-
             try {
-                if (videoContainer.requestFullscreen) {
-                    await videoContainer.requestFullscreen();
-                } else if (videoContainer.webkitRequestFullscreen) {
-                    await videoContainer.webkitRequestFullscreen();
-                } else if (videoContainer.mozRequestFullScreen) {
-                    await videoContainer.mozRequestFullScreen();
-                } else if (videoContainer.msRequestFullscreen) {
-                    await videoContainer.msRequestFullscreen();
-                } else {
-                    toggleManualRotateFit();
-                    return;
-                }
+                if (!isNativeFullscreen && !isPseudoLandscape) {
+                    if (videoContainer.requestFullscreen) {
+                        await videoContainer.requestFullscreen();
+                    } else if (videoContainer.webkitRequestFullscreen) {
+                        await videoContainer.webkitRequestFullscreen();
+                    } else {
+                        enterPseudoLandscape();
+                        return;
+                    }
 
-                if (screen.orientation && screen.orientation.lock) {
-                    await screen.orientation.lock('landscape');
-                    appendLog("✅ قفل افقی مرورگر انجام شد.");
+                    const locked = await lockLandscapeOrientation();
+                    // اگر سیستم اجازه چرخش نداد و صفحه هنوز عمودی است، از فول‌اسکرین بومی خارج شو و چرخش CSS را بزن
+                    if (!locked && window.innerHeight > window.innerWidth) {
+                        appendLog("🔄 سوئیچ خودکار به چرخش افقی CSS...");
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                        enterPseudoLandscape();
+                    }
                 } else {
-                    appendLog("ℹ️ قفل چرخش سیستم پشتیبانی نمی‌شود؛ استفاده از چرخش دستی فیت.");
-                    if (document.exitFullscreen) await document.exitFullscreen();
-                    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-                    toggleManualRotateFit();
+                    if (isPseudoLandscape) {
+                        exitPseudoLandscape();
+                    } else {
+                        unlockOrientation();
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                        else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
+                        else if (document.msExitFullscreen) await document.msExitFullscreen();
+                    }
                 }
-            } catch (err) {
-                appendLog(`⚠️ خطا (${err.name}): استفاده از چرخش دستی فیت`);
-                try {
-                    if (document.exitFullscreen) await document.exitFullscreen();
-                    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-                } catch (e) {}
-                toggleManualRotateFit();
+            } catch (error) {
+                appendLog(`⚠️ خطای Fullscreen: ${error.name} - ${error.message}`);
+                enterPseudoLandscape();
             }
         }
+        function unlockOrientation() {
+            try {
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock();
+                }
+            } catch (err) {}
+        }
 
+        function enterPseudoLandscape() {
+            isPseudoLandscape = true;
+            videoContainer.classList.add('pseudo-landscape');
+            document.body.style.overflow = 'hidden';
+            showFsControls();
+            appendLog("📱 تمام‌صفحه افقی (حالت سازگار با قفل چرخش)");
+        }
+
+        function exitPseudoLandscape() {
+            isPseudoLandscape = false;
+            videoContainer.classList.remove('pseudo-landscape');
+            document.body.style.overflow = '';
+            if (isScreenLocked) {
+                toggleScreenLock();
+            }
+            fsControls.classList.remove('active');
+            appendLog("📺 خروج از تمام‌صفحه");
+        }
+
+
+        async function toggleCustomFullscreen() {
+            const isNativeFullscreen =
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.mozFullScreenElement ||
+                document.msFullscreenElement;
+
+            try {
+                if (!isNativeFullscreen && !isPseudoLandscape) {
+                    // اگر مرورگر قابلیت requestFullscreen روی کانتینر را دارد (مثل اندروید کروم)
+                    if (videoContainer.requestFullscreen) {
+                        await videoContainer.requestFullscreen();
+                        const locked = await lockLandscapeOrientation();
+                        // اگر تمام‌صفحه شد ولی صفحه هنوز عمودی ماند (نادر)، چرخش CSS را اعمال نکن چون کانتینر فول‌اسکرین است
+                        if (!locked && window.innerHeight > window.innerWidth) {
+                            appendLog("⚠️ مرورگر اجازه چرخش خودکار را نداد.");
+                        }
+                    } else if (videoContainer.webkitRequestFullscreen) {
+                        await videoContainer.webkitRequestFullscreen();
+                        await lockLandscapeOrientation();
+                    } else {
+                        // iOS Safari / مرورگرهایی که Fullscreen روی div ندارند
+                        enterPseudoLandscape();
+                    }
+                } else {
+                    if (isPseudoLandscape) {
+                        exitPseudoLandscape();
+                    } else {
+                        unlockOrientation();
+                        if (document.exitFullscreen) {
+                            await document.exitFullscreen();
+                        } else if (document.webkitExitFullscreen) {
+                            await document.webkitExitFullscreen();
+                        } else if (document.mozCancelFullScreen) {
+                            await document.mozCancelFullScreen();
+                        } else if (document.msExitFullscreen) {
+                            await document.msExitFullscreen();
+                        }
+                    }
+                }
+            } catch (error) {
+                // اگر requestFullscreen به هر دلیلی رد شد، بلافاصله برو روی حالت افقی CSS
+                enterPseudoLandscape();
+            }
+        }
         function handleFullscreenChange() {
-            if (isManualRotated) return;
-
             const isFullscreen =
                 document.fullscreenElement ||
                 document.webkitFullscreenElement ||
@@ -546,9 +536,7 @@
                 document.msFullscreenElement;
 
             if (!isFullscreen) {
-                try {
-                    if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
-                } catch (err) {}
+                unlockOrientation();
                 if (isScreenLocked) {
                     toggleScreenLock();
                 }
@@ -574,8 +562,7 @@
             dubVolVal.innerText = Math.round(audioPlayer.volume * 100) + '%';
         });
 
-        function adjustSync(deltaMs, e) {
-            if (e) e.stopPropagation();
+        function adjustSync(deltaMs) {
             syncOffsetMs += deltaMs;
             const seconds = (syncOffsetMs / 1000).toFixed(1);
             syncStatus.innerText = `میزان جابه‌جایی فعلی: ${seconds > 0 ? '+' + seconds : seconds} ثانیه (${syncOffsetMs}ms)`;
@@ -626,6 +613,7 @@
                 return 1.0;
             }
 
+            // فرصتِ واقعی: پایان زیرنویس فعلی یا شروع زیرنویس بعدی (هرکدام زودتر برسد)
             let deadlineMs = item.end_ms;
             if (nextItem && nextItem.start_ms < deadlineMs) {
                 deadlineMs = nextItem.start_ms;
@@ -823,10 +811,10 @@
 
             if (tapInterval < 300 && tapInterval > 0) {
                 const rect = video.getBoundingClientRect();
-                const tapPos = isManualRotated ? (e.clientY - rect.top) : (e.clientX - rect.left);
-                const videoSpan = isManualRotated ? rect.height : rect.width;
+                const clickX = e.clientX - rect.left;
+                const videoWidth = rect.width;
 
-                if (tapPos > videoSpan / 2) {
+                if (clickX > videoWidth / 2) {
                     video.currentTime = Math.min(video.duration, video.currentTime + 5);
                     appendLog("⏩ ۵ ثانیه به جلو");
                 } else {
