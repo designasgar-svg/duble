@@ -1,7 +1,8 @@
+
 # Duble — Smart Subtitle Translator & Dubber
 
 A lightweight, local web-based tool built with **Flask** and **SocketIO** that translates and dubs video subtitles in real time. Designed and tuned to run smoothly on **mobile environments (Android / Termux)** as well as desktop browsers.
-
+[Watch / Download Demo (`demo.mp4`)](https://github.com/designasgar-svg/duble/blob/main/demo.mp4)
 
 ## 🎯 Why I Built This (Language Learning Workflow)
 
